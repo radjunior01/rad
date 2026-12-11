@@ -62,6 +62,8 @@ export interface RegistroPonto {
   horas_ressarcidas?: number | '';
   valor_hora?: number | '';
   agendado?: boolean;
+  pago?: boolean;
+  pagoEm?: string;
   obs: string;
   lat?: number;
   lng?: number;
@@ -128,6 +130,7 @@ export interface CalculoRegistro {
   rende: boolean;
   aberto: boolean;
   agendado: boolean;
+  pago: boolean;
   troca: boolean;
   feriado: boolean;
   fimDeSemana: boolean;

@@ -114,6 +114,7 @@ export function calcRegistro(
     rende,
     aberto: isRegistroAberto(reg),
     agendado: !!reg?.agendado,
+    pago: !!reg?.pago,
     troca,
     feriado: !!reg?.feriado,
     fimDeSemana: reg?.data ? isWeekend(reg.data) : false,
@@ -158,6 +159,22 @@ export function sumPagamentos(pagamentos: Pagamento[], localId?: string): number
     .reduce((acc, p) => acc + (Number(p.valor) || 0), 0);
 }
 
+export function sumPaidRegistros(
+  registros: RegistroPonto[],
+  locais: LocalTrabalho[],
+  config: Partial<AppConfig>,
+  localId?: string,
+): number {
+  let total = 0;
+  for (const r of registros) {
+    if (localId && r.localId !== localId) continue;
+    if (r.agendado || !r.pago) continue;
+    const c = calcRegistro(r, findLocal(r, locais), config);
+    total += c.valor;
+  }
+  return total;
+}
+
 export function summarizeByLocal(
   registros: RegistroPonto[],
   locais: LocalTrabalho[],
@@ -167,7 +184,8 @@ export function summarizeByLocal(
   return locais.map((local) => {
     const regs = registros.filter((r) => r.localId === local.id);
     const res = summarizeRegistros(regs, locais, config);
-    const pago = sumPagamentos(pagamentos, local.id);
+    const pagoRegistros = sumPaidRegistros(regs, locais, config);
+    const pago = pagoRegistros + sumPagamentos(pagamentos, local.id);
     return {
       local,
       ...res,

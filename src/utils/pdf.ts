@@ -1,6 +1,6 @@
 import {jsPDF} from 'jspdf';
 import {AppConfig, LocalTrabalho, Pagamento, RegistroPonto, ResumoHoras} from '../types';
-import {calcRegistro, findLocal, isTrocaLocal} from './calc';
+import {calcRegistro, findLocal, isTrocaLocal, sumPaidRegistros} from './calc';
 import {
   DIAS_SEMANA_CURTO,
   formatCurrencyBRL,
@@ -189,15 +189,16 @@ export function buildMonthlyFinancialPDF(params: {
     doc,
     y,
     [
-      {label: 'Data', w: 21},
-      {label: 'Local', w: 38},
-      {label: 'Entrada', w: 14},
-      {label: 'Saída', w: 14},
-      {label: 'Pausa', w: 12, align: 'right'},
+      {label: 'Data', w: 20},
+      {label: 'Local', w: 34},
+      {label: 'Entrada', w: 13},
+      {label: 'Saída', w: 13},
+      {label: 'Pausa', w: 11, align: 'right'},
       {label: 'Horas', w: 13, align: 'right'},
-      {label: 'Normais', w: 14, align: 'right'},
-      {label: 'Extras', w: 13, align: 'right'},
+      {label: 'Normais', w: 13, align: 'right'},
+      {label: 'Extras', w: 12, align: 'right'},
       {label: 'Fer.', w: 9, align: 'center'},
+      {label: 'Pago', w: 10, align: 'center'},
       {label: 'Valor', w: 20, align: 'right'},
     ],
     sorted.map((r) => {
@@ -213,14 +214,17 @@ export function buildMonthlyFinancialPDF(params: {
         formatHours(calc.normais),
         formatHours(calc.extras),
         r.feriado ? 'sim' : '—',
+        r.pago ? 'sim' : '—',
         formatCurrencyBRL(calc.valor),
       ];
     }),
   );
 
-  const pagoMes = (pagamentos || [])
-    .filter((p) => String(p.data || '').startsWith(mesRef))
-    .reduce((acc, p) => acc + (Number(p.valor) || 0), 0);
+  const pagoMes =
+    (pagamentos || [])
+      .filter((p) => String(p.data || '').startsWith(mesRef))
+      .reduce((acc, p) => acc + (Number(p.valor) || 0), 0) +
+    sumPaidRegistros(sorted, locais, config);
 
   drawSummaryBox(doc, y + 2, [
     ['Total de horas', formatHours(resumo.horas)],
@@ -284,13 +288,14 @@ export function buildReceiptPDF(params: {
     doc,
     y,
     [
-      {label: 'Data', w: 21},
-      {label: 'Horário', w: 30},
-      {label: 'Horas', w: 16, align: 'right'},
-      {label: 'Normais', w: 18, align: 'right'},
-      {label: 'Extras', w: 16, align: 'right'},
-      {label: 'Fer.', w: 12, align: 'center'},
-      {label: 'R$ hora', w: 20, align: 'right'},
+      {label: 'Data', w: 20},
+      {label: 'Horário', w: 28},
+      {label: 'Horas', w: 15, align: 'right'},
+      {label: 'Normais', w: 16, align: 'right'},
+      {label: 'Extras', w: 15, align: 'right'},
+      {label: 'Fer.', w: 11, align: 'center'},
+      {label: 'Pago', w: 11, align: 'center'},
+      {label: 'R$ hora', w: 19, align: 'right'},
       {label: 'Valor', w: 22, align: 'right'},
     ],
     sorted.map((r) => {
@@ -302,6 +307,7 @@ export function buildReceiptPDF(params: {
         formatHours(calc.normais),
         formatHours(calc.extras),
         r.feriado ? 'sim' : '—',
+        r.pago ? 'sim' : '—',
         formatCurrencyBRL(calc.valorHora),
         formatCurrencyBRL(calc.valor),
       ];

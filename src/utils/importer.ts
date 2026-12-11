@@ -360,6 +360,8 @@ function normalizeRegistro(
     pausa_min: pausaMin,
     feriado: parseBool(pick(raw, 'feriado', 'holiday', 'isHoliday')),
     agendado: parseBool(pick(raw, 'agendado', 'scheduled')),
+    pago: parseBool(pick(raw, 'pago', 'paid', 'quitado')),
+    pagoEm: parseDateISO(pick(raw, 'pagoEm', 'pago_em', 'paidAt', 'dataPagamento')),
     troca_plantao,
     valor_hora: parseNumber(pick(raw, 'valor_hora', 'valorHora', 'valor_hora_registro', 'rate', 'hourlyRate')),
     obs,

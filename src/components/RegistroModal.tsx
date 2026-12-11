@@ -40,6 +40,8 @@ export const RegistroModal: React.FC<RegistroModalProps> = ({
   const [feriado, setFeriado] = useState(false);
   const [valorHora, setValorHora] = useState('');
   const [agendado, setAgendado] = useState(false);
+  const [pago, setPago] = useState(false);
+  const [pagoEm, setPagoEm] = useState(hojeISO());
   const [obs, setObs] = useState('');
 
   useEffect(() => {
@@ -52,6 +54,8 @@ export const RegistroModal: React.FC<RegistroModalProps> = ({
       setPausaMin(String(registro.pausa_min ?? 0));
       setFeriado(!!registro.feriado);
       setAgendado(!!registro.agendado);
+      setPago(!!registro.pago);
+      setPagoEm(registro.pagoEm || registro.data || hojeISO());
       setValorHora(
         registro.valor_hora !== undefined && registro.valor_hora !== ''
           ? String(registro.valor_hora)
@@ -71,6 +75,8 @@ export const RegistroModal: React.FC<RegistroModalProps> = ({
       setPausaMin('60');
       setFeriado(false);
       setAgendado(targetDate > hojeISO());
+      setPago(false);
+      setPagoEm(hojeISO());
       setValorHora('');
       setObs('');
     }
@@ -118,6 +124,7 @@ export const RegistroModal: React.FC<RegistroModalProps> = ({
       return;
     }
 
+    const isPago = !agendado && pago;
     const payload: Partial<RegistroPonto> = {
       localId,
       data,
@@ -126,6 +133,8 @@ export const RegistroModal: React.FC<RegistroModalProps> = ({
       pausa_min: Math.max(0, Number(pausaMin) || 0),
       feriado,
       agendado,
+      pago: isPago,
+      pagoEm: isPago ? pagoEm || hojeISO() : undefined,
       troca_plantao: '',
       valor_hora: valorHora !== '' ? Number(valorHora) : undefined,
       obs: obs.trim(),
@@ -276,7 +285,11 @@ export const RegistroModal: React.FC<RegistroModalProps> = ({
             <input
               type="checkbox"
               checked={agendado}
-              onChange={(e) => setAgendado(e.target.checked)}
+              onChange={(e) => {
+                const checked = e.target.checked;
+                setAgendado(checked);
+                if (checked) setPago(false);
+              }}
               className="h-4 w-4 accent-[var(--accent)]"
             />
             <span>
@@ -284,6 +297,35 @@ export const RegistroModal: React.FC<RegistroModalProps> = ({
             </span>
           </label>
         </div>
+
+        {!agendado && (
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+            <label className="flex min-h-[44px] cursor-pointer items-center gap-3 rounded-xl border border-[var(--border)] bg-[var(--surface-2)] px-3.5 py-2.5 text-sm font-medium">
+              <input
+                type="checkbox"
+                checked={pago}
+                onChange={(e) => {
+                  const checked = e.target.checked;
+                  setPago(checked);
+                  if (checked && !pagoEm) setPagoEm(hojeISO());
+                }}
+                className="h-4 w-4 accent-[var(--ok)]"
+              />
+              <span>Plantão já foi pago</span>
+            </label>
+
+            {pago && (
+              <Field label="Data do pagamento">
+                <input
+                  type="date"
+                  className="input font-mono"
+                  value={pagoEm}
+                  onChange={(e) => setPagoEm(e.target.value)}
+                />
+              </Field>
+            )}
+          </div>
+        )}
 
         {agendado && data && entrada && (
           <div className="flex flex-wrap items-center justify-between gap-2.5 rounded-xl border border-[var(--border)] bg-[var(--surface-2)] p-3 text-xs">

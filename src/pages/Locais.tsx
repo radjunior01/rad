@@ -1,5 +1,6 @@
 import React, {useMemo, useState} from 'react';
 import {
+  CheckCircle2,
   DollarSign,
   Edit3,
   FileText,
@@ -12,6 +13,7 @@ import {ConfirmDialog, EmptyState, Field, Modal} from '../components/UI';
 import {useStore} from '../context/StoreContext';
 import {LocalTrabalho} from '../types';
 import {
+  calcRegistro,
   isTrocaLocal,
   summarizeByLocal,
   TIPOS_LOCAL,
@@ -39,6 +41,8 @@ export const Locais: React.FC = () => {
     excluirLocal,
     adicionarPagamento,
     excluirPagamento,
+    editarRegistro,
+    marcarRegistrosPagos,
     toast,
   } = useStore();
 
@@ -62,6 +66,7 @@ export const Locais: React.FC = () => {
   const [payDe, setPayDe] = useState('');
   const [payAte, setPayAte] = useState('');
   const [payObs, setPayObs] = useState('');
+  const [payRegFilter, setPayRegFilter] = useState<'pendentes' | 'pagos' | 'todos'>('pendentes');
 
   const [deleteTarget, setDeleteTarget] = useState<LocalTrabalho | null>(null);
 
@@ -202,6 +207,27 @@ export const Locais: React.FC = () => {
         : [],
     [payLocal, pagamentos],
   );
+  const payLocalRegs = useMemo(
+    () =>
+      payLocal
+        ? workedRegistros
+            .filter((r) => r.localId === payLocal.id && r.troca_plantao !== 'compensado')
+            .sort(
+              (a, b) =>
+                b.data.localeCompare(a.data) || String(b.entrada).localeCompare(String(a.entrada)),
+            )
+        : [],
+    [payLocal, workedRegistros],
+  );
+  const payLocalPendingRegs = useMemo(
+    () => payLocalRegs.filter((r) => !r.pago),
+    [payLocalRegs],
+  );
+  const payLocalFilteredRegs = useMemo(() => {
+    if (payRegFilter === 'pendentes') return payLocalPendingRegs;
+    if (payRegFilter === 'pagos') return payLocalRegs.filter((r) => !!r.pago);
+    return payLocalRegs;
+  }, [payLocalRegs, payLocalPendingRegs, payRegFilter]);
 
   return (
     <div className="space-y-5">
@@ -302,6 +328,7 @@ export const Locais: React.FC = () => {
                       setPayDe('');
                       setPayAte('');
                       setPayObs('');
+                      setPayRegFilter('pendentes');
                     }}
                   >
                     <DollarSign className="h-3.5 w-3.5" />
@@ -519,6 +546,132 @@ export const Locais: React.FC = () => {
                 </div>
               </div>
             )}
+
+            <div className="space-y-3 rounded-2xl border border-[var(--border)] p-3.5">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div>
+                  <div className="text-xs font-bold">Plantões deste local</div>
+                  <div className="text-[11px] text-[var(--muted)]">
+                    Marque plantões individuais como pagos sem precisar lançar valor manual.
+                  </div>
+                </div>
+                {payLocalPendingRegs.length > 0 && (
+                  <button
+                    type="button"
+                    className="btn btn-soft min-h-[32px] px-2.5 py-1 text-[11px]"
+                    onClick={() => {
+                      marcarRegistrosPagos(
+                        payLocalPendingRegs.map((r) => r.id),
+                        true,
+                        hojeISO(),
+                      );
+                      toast(`${payLocalPendingRegs.length} plantão(ões) marcado(s) como pago(s).`);
+                    }}
+                  >
+                    <CheckCircle2 className="h-3.5 w-3.5" />
+                    Marcar {payLocalPendingRegs.length} pendente(s) como pago(s)
+                  </button>
+                )}
+              </div>
+
+              <div className="flex flex-wrap items-center gap-1.5">
+                {(
+                  [
+                    ['pendentes', `Pendentes (${payLocalPendingRegs.length})`],
+                    ['pagos', `Pagos (${payLocalRegs.length - payLocalPendingRegs.length})`],
+                    ['todos', `Todos (${payLocalRegs.length})`],
+                  ] as const
+                ).map(([id, label]) => (
+                  <button
+                    key={id}
+                    type="button"
+                    onClick={() => setPayRegFilter(id)}
+                    className={`tab min-h-[30px] px-2.5 py-1 text-[11px] ${
+                      payRegFilter === id ? 'tab-active' : ''
+                    }`}
+                  >
+                    {label}
+                  </button>
+                ))}
+              </div>
+
+              {!payLocalFilteredRegs.length ? (
+                <p className="py-3 text-center text-xs text-[var(--muted)]">
+                  {payLocalRegs.length
+                    ? 'Nenhum plantão neste filtro.'
+                    : 'Nenhum plantão trabalhado neste local.'}
+                </p>
+              ) : (
+                <div className="max-h-56 divide-y divide-[var(--border)] overflow-y-auto pr-1">
+                  {payLocalFilteredRegs.map((r) => {
+                    const calc = calcRegistro(r, payLocal, config);
+                    return (
+                      <div
+                        key={r.id}
+                        className="flex items-center justify-between gap-3 py-2 text-xs"
+                      >
+                        <div className="min-w-0">
+                          <div className="flex flex-wrap items-center gap-2">
+                            <span className="font-mono font-semibold tabular-nums">
+                              {formatDateBR(r.data)}
+                            </span>
+                            <span className="font-mono text-[var(--muted)] tabular-nums">
+                              {r.entrada || '—'}–{r.saida || 'aberto'} · {formatHours(calc.horas)}
+                            </span>
+                          </div>
+                          {r.pago && r.pagoEm && (
+                            <div className="text-[11px] text-[var(--ok)]">
+                              Pago em {formatDateBR(r.pagoEm)}
+                            </div>
+                          )}
+                        </div>
+                        <div className="flex shrink-0 items-center gap-2">
+                          <span
+                            className={`font-mono font-bold tabular-nums ${
+                              r.pago ? 'text-[var(--ok)]' : ''
+                            }`}
+                          >
+                            {formatCurrencyBRL(calc.valor)}
+                          </span>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              const nextPago = !r.pago;
+                              editarRegistro(r.id, {
+                                pago: nextPago,
+                                pagoEm: nextPago ? r.pagoEm || hojeISO() : '',
+                              });
+                              toast(
+                                nextPago
+                                  ? 'Plantão marcado como pago.'
+                                  : 'Plantão marcado como em aberto.',
+                              );
+                            }}
+                            className={`inline-flex min-h-[30px] items-center gap-1 rounded-lg px-2.5 py-1 text-[11px] font-semibold transition-colors ${
+                              r.pago
+                                ? 'bg-[var(--ok-soft)] text-[var(--ok)] hover:opacity-80'
+                                : 'border border-[var(--border)] bg-[var(--surface-2)] text-[var(--text)] hover:border-[var(--ok)] hover:text-[var(--ok)]'
+                            }`}
+                          >
+                            {r.pago ? (
+                              <>
+                                <CheckCircle2 className="h-3 w-3" />
+                                Pago
+                              </>
+                            ) : (
+                              <>
+                                <DollarSign className="h-3 w-3" />
+                                Pagar
+                              </>
+                            )}
+                          </button>
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
+            </div>
 
             <form onSubmit={handleAddPayment} className="space-y-3 rounded-2xl border border-[var(--border)] p-3.5">
               <div className="flex flex-wrap items-center justify-between gap-2">

@@ -44,6 +44,7 @@ interface StoreContextValue {
   excluirLocal: (id: string) => void;
   adicionarRegistro: (dados: Partial<RegistroPonto>) => RegistroPonto;
   editarRegistro: (id: string, patch: Partial<RegistroPonto>) => void;
+  marcarRegistrosPagos: (ids: string[], pago: boolean, pagoEm?: string) => void;
   excluirRegistro: (id: string) => void;
   adicionarPagamento: (dados: Partial<Pagamento>) => Pagamento;
   excluirPagamento: (id: string) => void;
@@ -326,6 +327,16 @@ export const StoreProvider: React.FC<{children: React.ReactNode}> = ({children})
         mutateDb((prev) => ({
           ...prev,
           registros: prev.registros.map((r) => (r.id === id ? {...r, ...patch} : r)),
+        }));
+      },
+      marcarRegistrosPagos(ids, pago, pagoEm) {
+        const set = new Set(ids);
+        const dt = pago ? pagoEm || new Date().toISOString().slice(0, 10) : undefined;
+        mutateDb((prev) => ({
+          ...prev,
+          registros: prev.registros.map((r) =>
+            set.has(r.id) ? {...r, pago, pagoEm: dt} : r,
+          ),
         }));
       },
       excluirRegistro(id) {

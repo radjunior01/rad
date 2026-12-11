@@ -7,6 +7,7 @@ import {
   isTrocaLocal,
   monthlyHistory12,
   sumPagamentos,
+  sumPaidRegistros,
   summarizeByLocal,
   summarizeRegistros,
   summarizeTrocasPlantao,
@@ -234,10 +235,12 @@ function buildReceiptData(params: {
 }): ReceiptAction {
   const {local, regs, config, pagamentos, de, ate} = params;
   const sum = summarizeRegistros(regs, [local], config);
-  const pago = sumPagamentos(
-    pagamentos.filter((p) => p.data >= de && p.data <= ate),
-    local.id,
-  );
+  const pago =
+    sumPaidRegistros(regs, [local], config) +
+    sumPagamentos(
+      pagamentos.filter((p) => p.data >= de && p.data <= ate),
+      local.id,
+    );
   return {
     local,
     registros: regs,
@@ -474,9 +477,11 @@ export function answerLocally(
         sugestoes: [`Total de ${formatMesRefLabel(addMonths(mesRef, -1))}`],
       };
     }
-    const pagoMes = pagamentos
-      .filter((p) => String(p.data || '').startsWith(mesRef))
-      .reduce((acc, p) => acc + (Number(p.valor) || 0), 0);
+    const pagoMes =
+      pagamentos
+        .filter((p) => String(p.data || '').startsWith(mesRef))
+        .reduce((acc, p) => acc + (Number(p.valor) || 0), 0) +
+      sumPaidRegistros(regsMes, locais, config);
     const byLoc = summarizeByLocal(regsMes, locais, pagamentos, config).filter((s) => s.valor > 0);
     return {
       texto:
@@ -553,7 +558,7 @@ function summarizeContextForAI(db: AppDatabase, hoje: string = hojeISO()) {
       aReceber: s.aReceber,
     })),
     totalGeral: summarizeRegistros(registros, locais, config),
-    pagoGeral: sumPagamentos(pagamentos),
+    pagoGeral: sumPaidRegistros(registros, locais, config) + sumPagamentos(pagamentos),
     trocasSeparadasDoFaturamento: {
       aReceberHoras: trocasSummary.aReceberHoras,
       aDevolverHoras: trocasSummary.aDevolverHoras,

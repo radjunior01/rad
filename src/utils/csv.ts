@@ -30,6 +30,8 @@ export function buildRecordsCSV(params: {
     'Feriado',
     'Valor/hora (R$)',
     'Valor total (R$)',
+    'Pago',
+    'Pago em',
     'Observação',
   ];
 
@@ -55,6 +57,8 @@ export function buildRecordsCSV(params: {
         r.feriado ? 'Sim' : 'Não',
         num(calc.valorHora),
         num(calc.valor),
+        r.pago ? 'Sim' : 'Não',
+        r.pago && r.pagoEm ? formatDateBR(r.pagoEm) : '',
         r.obs || '',
       ];
     });

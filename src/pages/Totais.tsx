@@ -1,8 +1,10 @@
 import React, {useMemo, useState} from 'react';
 import {
+  CheckCircle2,
   ChevronLeft,
   ChevronRight,
   Clock,
+  DollarSign,
   Download,
   FileSpreadsheet,
   FileText,
@@ -26,20 +28,24 @@ import {Field, Modal, StatCard} from '../components/UI';
 import {useStore} from '../context/StoreContext';
 import {
   breakdownByLocal,
+  calcRegistro,
   filterByMonth,
   filterByPeriod,
   findLocal,
   isTrocaLocal,
   monthlyHistory12,
   sumPagamentos,
+  sumPaidRegistros,
   summarizeByLocal,
   summarizeRegistros,
 } from '../utils/calc';
 import {
   addMonths,
   formatCurrencyBRL,
+  formatDateBR,
   formatHours,
   formatMesRefNome,
+  hojeISO,
   mesAtualRef,
   monthEnd,
   monthStart,
@@ -53,8 +59,18 @@ import {
 } from '../utils/pdf';
 
 export const Totais: React.FC = () => {
-  const {config, locais, registros, pagamentos, toast} = useStore();
+  const {
+    config,
+    locais,
+    registros,
+    pagamentos,
+    editarRegistro,
+    marcarRegistrosPagos,
+    toast,
+  } = useStore();
   const [mesRef, setMesRef] = useState(mesAtualRef);
+  const [payFilter, setPayFilter] = useState<'todos' | 'abertos' | 'pagos'>('todos');
+  const [payLocalFilter, setPayLocalFilter] = useState<string>('todos');
 
   // Monthly financial PDF modal
   const [relatorioOpen, setRelatorioOpen] = useState(false);
@@ -100,12 +116,45 @@ export const Totais: React.FC = () => {
     () => summarizeRegistros(agendadosMes, regularLocais, config),
     [agendadosMes, regularLocais, config],
   );
+  const paidCountMes = useMemo(
+    () => regsMes.filter((r) => r.pago).length,
+    [regsMes],
+  );
   const pagoMes = useMemo(
     () =>
       pagamentos
         .filter((p) => String(p.data || '').startsWith(mesRef))
-        .reduce((acc, p) => acc + (Number(p.valor) || 0), 0),
-    [pagamentos, mesRef],
+        .reduce((acc, p) => acc + (Number(p.valor) || 0), 0) +
+      sumPaidRegistros(regsMes, regularLocais, config),
+    [pagamentos, mesRef, regsMes, regularLocais, config],
+  );
+
+  const regsMesSorted = useMemo(
+    () =>
+      [...regsMes].sort(
+        (a, b) =>
+          b.data.localeCompare(a.data) || String(b.entrada).localeCompare(String(a.entrada)),
+      ),
+    [regsMes],
+  );
+
+  const regsMesByLocal = useMemo(
+    () =>
+      payLocalFilter === 'todos'
+        ? regsMesSorted
+        : regsMesSorted.filter((r) => r.localId === payLocalFilter),
+    [regsMesSorted, payLocalFilter],
+  );
+
+  const regsMesPayFiltered = useMemo(() => {
+    if (payFilter === 'pagos') return regsMesByLocal.filter((r) => !!r.pago);
+    if (payFilter === 'abertos') return regsMesByLocal.filter((r) => !r.pago);
+    return regsMesByLocal;
+  }, [regsMesByLocal, payFilter]);
+
+  const openRegsToMark = useMemo(
+    () => regsMesByLocal.filter((r) => !r.pago),
+    [regsMesByLocal],
   );
 
   const porLocalMes = useMemo(
@@ -238,10 +287,12 @@ export const Totais: React.FC = () => {
       recAte,
     );
     const sum = summarizeRegistros(list, [loc], config);
-    const pago = sumPagamentos(
-      pagamentos.filter((p) => p.data >= recDe && p.data <= recAte),
-      loc.id,
-    );
+    const pago =
+      sumPaidRegistros(list, [loc], config) +
+      sumPagamentos(
+        pagamentos.filter((p) => p.data >= recDe && p.data <= recAte),
+        loc.id,
+      );
     const doc = buildReceiptPDF({
       config,
       local: loc,
@@ -396,7 +447,11 @@ export const Totais: React.FC = () => {
         <StatCard
           label="Pago no mês"
           value={formatCurrencyBRL(pagoMes)}
-          sub="Pagamentos lançados"
+          sub={
+            regsMes.length
+              ? `${paidCountMes} de ${regsMes.length} plantão(ões) pago(s)`
+              : 'Pagamentos lançados'
+          }
           tone="ok"
         />
         <StatCard
@@ -555,6 +610,169 @@ export const Totais: React.FC = () => {
                   </td>
                 </tr>
               ))}
+            </tbody>
+          </table>
+        )}
+      </section>
+
+      {/* Per-shift payment control */}
+      <section className="card card-pad space-y-3 overflow-x-auto">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h3 className="text-sm font-bold">Plantões do mês · pagamentos</h3>
+            <p className="text-xs text-[var(--muted)]">
+              Marque cada plantão como pago para atualizar os saldos automaticamente.
+            </p>
+          </div>
+          {openRegsToMark.length > 0 && (
+            <button
+              type="button"
+              className="btn btn-soft min-h-[36px] px-3 py-1.5 text-xs"
+              onClick={() => {
+                marcarRegistrosPagos(
+                  openRegsToMark.map((r) => r.id),
+                  true,
+                  hojeISO(),
+                );
+                toast(`${openRegsToMark.length} plantão(ões) marcado(s) como pago(s).`);
+              }}
+            >
+              <CheckCircle2 className="h-3.5 w-3.5" />
+              Marcar {openRegsToMark.length} em aberto como pagos
+            </button>
+          )}
+        </div>
+
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="flex flex-wrap items-center gap-1.5">
+            {(
+              [
+                ['todos', `Todos (${regsMesByLocal.length})`],
+                ['abertos', `Em aberto (${regsMesByLocal.filter((r) => !r.pago).length})`],
+                ['pagos', `Pagos (${regsMesByLocal.filter((r) => !!r.pago).length})`],
+              ] as const
+            ).map(([id, label]) => (
+              <button
+                key={id}
+                type="button"
+                onClick={() => setPayFilter(id)}
+                className={`tab min-h-[34px] px-3 py-1 text-xs ${
+                  payFilter === id ? 'tab-active' : ''
+                }`}
+              >
+                {label}
+              </button>
+            ))}
+          </div>
+
+          {regularLocais.length > 1 && (
+            <select
+              className="input min-h-[34px] w-auto py-1 text-xs"
+              value={payLocalFilter}
+              onChange={(e) => setPayLocalFilter(e.target.value)}
+              aria-label="Filtrar plantões por local"
+            >
+              <option value="todos">Todos os locais</option>
+              {regularLocais.map((l) => (
+                <option key={l.id} value={l.id}>
+                  {l.nome}
+                </option>
+              ))}
+            </select>
+          )}
+        </div>
+
+        {!regsMesPayFiltered.length ? (
+          <p className="py-6 text-center text-sm text-[var(--muted)]">
+            {regsMes.length
+              ? 'Nenhum plantão encontrado com este filtro.'
+              : `Nenhum lançamento em ${formatMesRefNome(mesRef)}.`}
+          </p>
+        ) : (
+          <table className="table">
+            <thead>
+              <tr>
+                <th>Data</th>
+                <th>Local</th>
+                <th>Horário</th>
+                <th className="text-right">Horas</th>
+                <th className="text-right">Valor</th>
+                <th className="text-right">Pagamento</th>
+              </tr>
+            </thead>
+            <tbody>
+              {regsMesPayFiltered.map((r) => {
+                const loc = findLocal(r, regularLocais);
+                const calc = calcRegistro(r, loc, config);
+                return (
+                  <tr key={r.id}>
+                    <td className="font-mono text-xs tabular-nums">{formatDateBR(r.data)}</td>
+                    <td className="font-semibold">
+                      <span className="inline-flex items-center gap-2">
+                        <span
+                          className="h-2.5 w-2.5 shrink-0 rounded-full"
+                          style={{background: loc?.cor || 'var(--accent)'}}
+                        />
+                        {loc?.nome || 'Local'}
+                      </span>
+                    </td>
+                    <td className="font-mono text-xs text-[var(--muted)] tabular-nums">
+                      {r.entrada || '—'}–{r.saida || 'aberto'}
+                    </td>
+                    <td className="text-right font-mono tabular-nums">
+                      {formatHours(calc.horas)}
+                    </td>
+                    <td
+                      className={`text-right font-mono font-bold tabular-nums ${
+                        r.pago ? 'text-[var(--ok)]' : ''
+                      }`}
+                    >
+                      {formatCurrencyBRL(calc.valor)}
+                    </td>
+                    <td className="text-right">
+                      <div className="inline-flex items-center justify-end gap-2">
+                        {r.pago && r.pagoEm && (
+                          <span className="hidden text-[11px] text-[var(--muted)] sm:inline">
+                            {formatDateBR(r.pagoEm)}
+                          </span>
+                        )}
+                        <button
+                          type="button"
+                          onClick={() => {
+                            const nextPago = !r.pago;
+                            editarRegistro(r.id, {
+                              pago: nextPago,
+                              pagoEm: nextPago ? r.pagoEm || hojeISO() : '',
+                            });
+                            toast(
+                              nextPago
+                                ? 'Plantão marcado como pago.'
+                                : 'Plantão marcado como em aberto.',
+                            );
+                          }}
+                          className={`inline-flex min-h-[32px] items-center gap-1 rounded-lg px-2.5 py-1 text-xs font-semibold transition-colors ${
+                            r.pago
+                              ? 'bg-[var(--ok-soft)] text-[var(--ok)] hover:opacity-80'
+                              : 'border border-[var(--border)] bg-[var(--surface-2)] text-[var(--text)] hover:border-[var(--ok)] hover:text-[var(--ok)]'
+                          }`}
+                        >
+                          {r.pago ? (
+                            <>
+                              <CheckCircle2 className="h-3.5 w-3.5" />
+                              Pago
+                            </>
+                          ) : (
+                            <>
+                              <DollarSign className="h-3.5 w-3.5" />
+                              Pagar
+                            </>
+                          )}
+                        </button>
+                      </div>
+                    </td>
+                  </tr>
+                );
+              })}
             </tbody>
           </table>
         )}

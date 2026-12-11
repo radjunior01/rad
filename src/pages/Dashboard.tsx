@@ -5,6 +5,7 @@ import {
   CalendarClock,
   CheckCircle2,
   Coffee,
+  DollarSign,
   Download,
   Edit3,
   ExternalLink,
@@ -721,6 +722,11 @@ export const Dashboard: React.FC = () => {
                           style={{background: loc?.cor || 'var(--muted)'}}
                         />
                         <span className="truncate">{loc?.nome || 'Local removido'}</span>
+                        {r.pago && (
+                          <span className="rounded bg-[var(--ok-soft)] px-1.5 py-0.5 font-mono text-[10px] font-semibold text-[var(--ok)]">
+                            Pago
+                          </span>
+                        )}
                       </div>
                       <div className="mt-0.5 text-xs text-[var(--muted)] tabular-nums">
                         {formatDateBR(r.data)} · {r.entrada}–{r.saida || 'aberto'}
@@ -730,9 +736,35 @@ export const Dashboard: React.FC = () => {
                     </div>
                     <div className="flex shrink-0 items-center gap-1">
                       {!calc.aberto && !calc.troca && (
-                        <span className="mr-1 font-mono text-xs font-bold tabular-nums">
+                        <span
+                          className={`mr-1 font-mono text-xs font-bold tabular-nums ${
+                            r.pago ? 'text-[var(--ok)]' : ''
+                          }`}
+                        >
                           {formatCurrencyBRL(calc.valor)}
                         </span>
+                      )}
+                      {!calc.troca && (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            const next = !r.pago;
+                            editarRegistro(r.id, {
+                              pago: next,
+                              pagoEm: next ? hojeISO() : undefined,
+                            });
+                            toast(next ? 'Plantão marcado como pago!' : 'Pagamento desmarcado.');
+                          }}
+                          title={r.pago ? 'Desmarcar pagamento' : 'Marcar como pago'}
+                          aria-label={r.pago ? 'Desmarcar pagamento' : 'Marcar como pago'}
+                          className={`flex h-9 w-9 items-center justify-center rounded-xl transition-colors ${
+                            r.pago
+                              ? 'bg-[var(--ok-soft)] text-[var(--ok)]'
+                              : 'text-[var(--muted)] hover:bg-[var(--surface-2)] hover:text-[var(--ok)]'
+                          }`}
+                        >
+                          <DollarSign className="h-4 w-4" />
+                        </button>
                       )}
                       <button
                         type="button"

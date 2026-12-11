@@ -4,6 +4,7 @@ import {
   CheckCircle2,
   ChevronLeft,
   ChevronRight,
+  DollarSign,
   Download,
   Edit3,
   ExternalLink,
@@ -212,6 +213,7 @@ export const Calendario: React.FC = () => {
             const onlyScheduled = workedList.length === 0 && schedList.length > 0;
             const hasFeriado = list.some((r) => r.feriado);
             const hasOpen = workedList.some((r) => r.entrada && !r.saida);
+            const allPaid = workedList.length > 0 && workedList.every((r) => !!r.pago);
             const isToday = cell.iso === hoje;
             const colors = Array.from(
               new Set(list.map((r) => findLocal(r, locais)?.cor || '#64748b')),
@@ -241,6 +243,14 @@ export const Calendario: React.FC = () => {
                     {cell.day}
                   </span>
                   <div className="flex items-center gap-1">
+                    {allPaid && (
+                      <span
+                        title="Plantões do dia pagos"
+                        className="text-[10px] font-bold text-[var(--ok)]"
+                      >
+                        PG
+                      </span>
+                    )}
                     {schedList.length > 0 && (
                       <span
                         title="Plantão agendado"
@@ -329,6 +339,11 @@ export const Calendario: React.FC = () => {
                           Agendado
                         </span>
                       )}
+                      {!r.agendado && r.pago && (
+                        <span className="rounded-md bg-[var(--ok-soft)] px-1.5 py-0.5 font-mono text-[10px] font-semibold text-[var(--ok)]">
+                          Pago
+                        </span>
+                      )}
                     </div>
                     <div className="mt-0.5 text-xs text-[var(--muted)] tabular-nums">
                       {r.entrada}–{r.saida || 'aberto'}
@@ -336,14 +351,41 @@ export const Calendario: React.FC = () => {
                       {calc.horas > 0 ? ` · ${formatHours(calc.horas)}` : ''}
                       {calc.extras > 0 ? ` (${formatHours(calc.extras)} extras)` : ''}
                       {r.feriado ? ' · Feriado' : ''}
+                      {!r.agendado && r.pago && r.pagoEm ? ` · pago em ${formatDateBR(r.pagoEm)}` : ''}
                     </div>
                     {r.obs && <div className="mt-1 text-xs text-[var(--muted)]">{r.obs}</div>}
                   </div>
                   <div className="flex shrink-0 items-center gap-1">
                     {!calc.aberto && !calc.troca && (
-                      <span className="mr-1 font-mono text-xs font-bold tabular-nums">
+                      <span
+                        className={`mr-1 font-mono text-xs font-bold tabular-nums ${
+                          !r.agendado && r.pago ? 'text-[var(--ok)]' : ''
+                        }`}
+                      >
                         {formatCurrencyBRL(calc.valor)}
                       </span>
+                    )}
+                    {!r.agendado && !calc.troca && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          const next = !r.pago;
+                          editarRegistro(r.id, {
+                            pago: next,
+                            pagoEm: next ? hojeISO() : undefined,
+                          });
+                          toast(next ? 'Plantão marcado como pago!' : 'Pagamento do plantão desmarcado.');
+                        }}
+                        title={r.pago ? 'Desmarcar pagamento' : 'Marcar plantão como pago'}
+                        className={`btn min-h-[34px] px-2.5 py-1 text-xs ${
+                          r.pago
+                            ? 'border-[var(--ok)]/30 bg-[var(--ok-soft)] text-[var(--ok)]'
+                            : 'btn-ghost'
+                        }`}
+                      >
+                        <DollarSign className="h-3.5 w-3.5" />
+                        {r.pago ? 'Pago' : 'Pagar'}
+                      </button>
                     )}
                     {r.agendado && (
                       <a

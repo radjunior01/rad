@@ -13,6 +13,7 @@ import {
   genId,
   isTrocaLocal,
   sumPagamentos,
+  sumPaidRegistros,
   summarizeRegistros,
 } from '../utils/calc';
 import {
@@ -117,10 +118,12 @@ export const Assistente: React.FC = () => {
                   r.troca_plantao !== 'compensado',
               );
               const sum = summarizeRegistros(list, [loc], config);
-              const pago = sumPagamentos(
-                pagamentos.filter((p) => p.data >= de && p.data <= ate),
-                loc.id,
-              );
+              const pago =
+                sumPaidRegistros(list, [loc], config) +
+                sumPagamentos(
+                  pagamentos.filter((p) => p.data >= de && p.data <= ate),
+                  loc.id,
+                );
               const doc = buildReceiptPDF({
                 config,
                 local: loc,
