@@ -241,12 +241,21 @@ export const Configuracoes: React.FC = () => {
 
           <div className="space-y-3 border-t border-[var(--border)] pt-4">
             <div>
-              <h4 className="text-sm font-bold">Dados opcionais para recibo e assinatura</h4>
+              <h4 className="text-sm font-bold">Dados para PDFs e assinatura</h4>
               <p className="text-xs text-[var(--muted)]">
-                Saem impressos no cabeçalho e na assinatura do recibo em PDF.
+                Saem impressos no relatório, no recibo e no espelho de horas em PDF.
               </p>
             </div>
-            <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+              <Field label="Seu nome (Colaborador)">
+                <input
+                  type="text"
+                  className="input text-xs"
+                  value={config.nome || ''}
+                  onChange={(e) => patchConfig({nome: e.target.value})}
+                  placeholder="Ex.: Maria Silva"
+                />
+              </Field>
               <Field label="CPF / CNPJ">
                 <input
                   type="text"
@@ -275,7 +284,7 @@ export const Configuracoes: React.FC = () => {
                 />
               </Field>
             </div>
-            <Field label="Assinatura no recibo (opcional)">
+            <Field label="Assinatura nos PDFs (opcional)">
               <SignaturePad
                 value={config.assinatura || ''}
                 onChange={(sig) => patchConfig({assinatura: sig})}

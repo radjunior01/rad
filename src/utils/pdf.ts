@@ -18,6 +18,41 @@ function drawTextLines(doc: jsPDF, text: string, y: number, lineHeight = 4.5): n
   return y + Math.max(1, lines.length) * lineHeight;
 }
 
+function drawSignatureBlock(
+  doc: jsPDF,
+  startY: number,
+  config: Partial<AppConfig>,
+  rightLabel?: string,
+): number {
+  const width = doc.internal.pageSize.getWidth();
+  let y = ensureSpace(doc, startY, 38);
+  y += 22;
+
+  if (config?.assinatura) {
+    try {
+      doc.addImage(config.assinatura, 'PNG', MARGIN_X + 6, y - 16, 52, 15);
+    } catch {
+      // ignore invalid image
+    }
+  }
+
+  doc.setDrawColor(180, 190, 205);
+  doc.line(MARGIN_X, y, MARGIN_X + 70, y);
+  if (rightLabel) {
+    doc.line(width - MARGIN_X - 70, y, width - MARGIN_X, y);
+  }
+
+  doc.setFont('helvetica', 'normal');
+  doc.setFontSize(8);
+  doc.setTextColor(70, 85, 110);
+  doc.text(String(config?.nome || '').trim() || 'Colaborador', MARGIN_X, y + 4);
+  if (rightLabel) {
+    doc.text(rightLabel, width - MARGIN_X, y + 4, {align: 'right'});
+  }
+  doc.setTextColor(15, 23, 42);
+  return y + 10;
+}
+
 function drawFooter(doc: jsPDF) {
   const pages = doc.getNumberOfPages();
   const width = doc.internal.pageSize.getWidth();
@@ -321,30 +356,9 @@ export function buildReceiptPDF(params: {
   doc.setTextColor(90, 100, 120);
   const docSuffix = config?.documento?.trim() ? ` (CPF/CNPJ ${config.documento.trim()})` : '';
   const decl = `Declaro${docSuffix} ter recebido de ${local?.nome || '—'} a quantia de ${formatCurrencyBRL(Math.min(pago, total) || total)} referente às horas trabalhadas no período de ${formatDateBR(de)} a ${formatDateBR(ate)}.`;
-  doc.text(doc.splitTextToSize(decl, doc.internal.pageSize.getWidth() - MARGIN_X * 2), MARGIN_X, y);
-  y += 28;
+  y = drawTextLines(doc, decl, y, 4.5);
 
-  if (config?.assinatura) {
-    try {
-      doc.addImage(config.assinatura, 'PNG', MARGIN_X + 6, y - 16, 52, 15);
-    } catch {
-      // ignore invalid image
-    }
-  }
-
-  doc.setDrawColor(180, 190, 205);
-  doc.line(MARGIN_X, y, MARGIN_X + 70, y);
-  doc.line(
-    doc.internal.pageSize.getWidth() - MARGIN_X - 70,
-    y,
-    doc.internal.pageSize.getWidth() - MARGIN_X,
-    y,
-  );
-  doc.setFontSize(8);
-  doc.text(config?.nome || 'Colaborador', MARGIN_X, y + 4);
-  doc.text(local?.nome || 'Empregador', doc.internal.pageSize.getWidth() - MARGIN_X, y + 4, {
-    align: 'right',
-  });
+  drawSignatureBlock(doc, y + 4, config, local?.nome || 'Empregador');
 
   drawFooter(doc);
   return doc;
@@ -449,7 +463,7 @@ export function buildHoursOnlyPDF(params: {
     .filter((l) => l.qtd > 0);
 
   y = ensureSpace(doc, y + 4, 60);
-  drawTable(
+  y = drawTable(
     doc,
     y,
     [
@@ -462,6 +476,13 @@ export function buildHoursOnlyPDF(params: {
       ['Total', String(rows.length), formatHours(totalHoras)],
     ],
     {titulo: 'Total de horas por local'},
+  );
+
+  drawSignatureBlock(
+    doc,
+    y + 6,
+    config,
+    byLocal.length === 1 ? byLocal[0].nome : undefined,
   );
 
   drawFooter(doc);
