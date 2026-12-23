@@ -388,27 +388,17 @@ export function buildHoursOnlyPDF(params: {
         local: loc?.nome || '—',
         entrada: r.entrada || '—',
         saida: r.saida || 'em aberto',
-        pausa: r.pausa_min ? `${r.pausa_min}m` : '—',
         horas: formatHours(calc.horas),
-        extras: calc.extras > 0 ? formatHours(calc.extras) : '—',
         feriado: r.feriado ? 'sim' : '—',
         obs: incluirObs ? r.obs || '' : '',
         _horas: calc.horas,
-        _extras: calc.extras,
         _localId: r.localId,
       };
     });
 
   const totalHoras = rows.reduce((acc, r) => acc + r._horas, 0);
-  const totalExtras = rows.reduce((acc, r) => acc + r._extras, 0);
 
-  drawHeader(
-    doc,
-    'Relatório de horas',
-    config?.nome ? `Colaborador: ${config.nome}` : 'Espelho de ponto',
-  );
-
-  let y = 38;
+  let y = 18;
   doc.setFontSize(8.5);
   doc.setTextColor(70, 85, 110);
   doc.text(`Período: ${de ? formatDateBR(de) : '—'} a ${ate ? formatDateBR(ate) : '—'}`, MARGIN_X, y);
@@ -422,31 +412,37 @@ export function buildHoursOnlyPDF(params: {
 
   const locaisLabel =
     names.length > 3 ? `${names.slice(0, 3).join(', ')} e mais ${names.length - 3}` : names.join(', ') || '—';
-  doc.text(`Locais: ${locaisLabel}`, MARGIN_X, y, {
+  const locaisLines = doc.splitTextToSize(
+    `Locais: ${locaisLabel}`,
+    doc.internal.pageSize.getWidth() - MARGIN_X * 2,
+  );
+  doc.text(locaisLines, MARGIN_X, y);
+  y += Math.max(1, locaisLines.length) * 4.5 + 0.5;
+
+  const nomeUsuario = config?.nome?.trim() || '—';
+  doc.text(`Colaborador: ${nomeUsuario}`, MARGIN_X, y, {
     maxWidth: doc.internal.pageSize.getWidth() - MARGIN_X * 2,
   });
   doc.setTextColor(15, 23, 42);
   y += 10;
 
   const cols: TableCol[] = [
-    {label: 'Data', w: 19},
-    {label: 'Dia', w: 11},
-    {label: 'Local', w: 33},
-    {label: 'Entrada', w: 13},
-    {label: 'Saída', w: 13},
-    {label: 'Pausa', w: 11, align: 'right'},
-    {label: 'Horas', w: 13, align: 'right'},
-    {label: 'Extras', w: 13, align: 'right'},
-    {label: 'Fer.', w: 9, align: 'center'},
+    {label: 'Data', w: 22},
+    {label: 'Dia', w: 12},
+    {label: 'Local', w: 40},
+    {label: 'Entrada', w: 16},
+    {label: 'Saída', w: 16},
+    {label: 'Horas', w: 16, align: 'right'},
+    {label: 'Fer.', w: 12, align: 'center'},
   ];
-  if (incluirObs) cols.push({label: 'Observação', w: 34});
+  if (incluirObs) cols.push({label: 'Observação', w: 42});
 
   y = drawTable(
     doc,
     y,
     cols,
     rows.map((r) => {
-      const row = [r.data, r.dia, r.local, r.entrada, r.saida, r.pausa, r.horas, r.extras, r.feriado];
+      const row = [r.data, r.dia, r.local, r.entrada, r.saida, r.horas, r.feriado];
       if (incluirObs) row.push(r.obs);
       return row;
     }),
@@ -460,7 +456,6 @@ export function buildHoursOnlyPDF(params: {
         nome: l.nome,
         qtd: sub.length,
         horas: sub.reduce((acc, r) => acc + r._horas, 0),
-        extras: sub.reduce((acc, r) => acc + r._extras, 0),
       };
     })
     .filter((l) => l.qtd > 0);
@@ -470,19 +465,13 @@ export function buildHoursOnlyPDF(params: {
     doc,
     y,
     [
-      {label: 'Local', w: 60},
-      {label: 'Registros', w: 22, align: 'right'},
-      {label: 'Horas', w: 26, align: 'right'},
-      {label: 'Extras', w: 26, align: 'right'},
+      {label: 'Local', w: 76},
+      {label: 'Registros', w: 28, align: 'right'},
+      {label: 'Horas', w: 30, align: 'right'},
     ],
     [
-      ...byLocal.map((l) => [
-        l.nome,
-        String(l.qtd),
-        formatHours(l.horas),
-        l.extras > 0 ? formatHours(l.extras) : '—',
-      ]),
-      ['Total', String(rows.length), formatHours(totalHoras), totalExtras > 0 ? formatHours(totalExtras) : '—'],
+      ...byLocal.map((l) => [l.nome, String(l.qtd), formatHours(l.horas)]),
+      ['Total', String(rows.length), formatHours(totalHoras)],
     ],
     {titulo: 'Total de horas por local'},
   );

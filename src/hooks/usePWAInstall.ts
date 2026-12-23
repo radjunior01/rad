@@ -55,6 +55,17 @@ export function usePWAInstall() {
   useEffect(() => {
     if (typeof navigator === 'undefined' || !('serviceWorker' in navigator)) return;
     if (!window.location.protocol.startsWith('http')) return;
+    if (!import.meta.env.PROD) {
+      navigator.serviceWorker
+        .getRegistrations()
+        .then((regs) => {
+          regs.forEach((r) => {
+            void r.unregister();
+          });
+        })
+        .catch(() => {});
+      return;
+    }
 
     let hadController = !!navigator.serviceWorker.controller;
 
