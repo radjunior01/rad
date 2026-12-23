@@ -11,25 +11,11 @@ import {
 
 const MARGIN_X = 14;
 
-function drawHeader(doc: jsPDF, title: string, subtitle: string) {
-  const width = doc.internal.pageSize.getWidth();
-  doc.setFillColor(30, 41, 59);
-  doc.rect(0, 0, width, 26, 'F');
-  doc.setTextColor(255, 255, 255);
-  doc.setFont('helvetica', 'bold');
-  doc.setFontSize(14);
-  doc.text('rad TunoPay', MARGIN_X, 12);
-  doc.setFont('helvetica', 'normal');
-  doc.setFontSize(9);
-  doc.text(subtitle || '', MARGIN_X, 18);
-  doc.setFontSize(11);
-  doc.setFont('helvetica', 'bold');
-  doc.text(title, width - MARGIN_X, 12, {align: 'right'});
-  doc.setFont('helvetica', 'normal');
-  doc.setFontSize(8);
-  doc.text(new Date().toLocaleString('pt-BR'), width - MARGIN_X, 18, {align: 'right'});
-  doc.setTextColor(15, 23, 42);
-  doc.setFillColor(255, 255, 255);
+function drawTextLines(doc: jsPDF, text: string, y: number, lineHeight = 4.5): number {
+  const maxW = doc.internal.pageSize.getWidth() - MARGIN_X * 2;
+  const lines = doc.splitTextToSize(String(text), maxW);
+  doc.text(lines, MARGIN_X, y);
+  return y + Math.max(1, lines.length) * lineHeight;
 }
 
 function drawFooter(doc: jsPDF) {
@@ -49,7 +35,7 @@ function ensureSpace(doc: jsPDF, y: number, needed: number): number {
   const height = doc.internal.pageSize.getHeight();
   if (y > height - needed) {
     doc.addPage();
-    return 30;
+    return 20;
   }
   return y;
 }
@@ -106,7 +92,7 @@ function drawTable(
   rows.forEach((row, idx) => {
     if (y > height - footerPad) {
       doc.addPage();
-      y = drawHead(30);
+      y = drawHead(20);
     }
     if (idx % 2 === 1) {
       doc.setFillColor(249, 250, 252);
@@ -168,22 +154,30 @@ export function buildMonthlyFinancialPDF(params: {
   const doc = new jsPDF({unit: 'mm', format: 'a4'});
   const [ano, mes] = mesRef.split('-').map(Number);
 
-  drawHeader(
-    doc,
-    `Relatório · ${formatMonthYear(ano, mes - 1)}`,
-    config?.nome ? `Colaborador: ${config.nome}` : 'Relatório de horas trabalhadas',
-  );
+  const pageWidth = doc.internal.pageSize.getWidth();
+  let y = 18;
+  doc.setFont('helvetica', 'bold');
+  doc.setFontSize(10.5);
+  doc.setTextColor(15, 23, 42);
+  doc.text(`Relatório · ${formatMonthYear(ano, mes - 1)}`, MARGIN_X, y);
+  doc.setFont('helvetica', 'normal');
+  doc.setFontSize(8.5);
+  doc.setTextColor(70, 85, 110);
+  doc.text(new Date().toLocaleDateString('pt-BR'), pageWidth - MARGIN_X, y, {align: 'right'});
+  y += 5.5;
 
-  let y = 36;
+  const nomeUsuario = String(config?.nome || '').trim();
+  y = drawTextLines(doc, `Colaborador: ${nomeUsuario || '—'}`, y);
+
   const sorted = [...registros]
     .filter((r) => !r.agendado && !isTrocaLocal(findLocal(r, locais)) && r.troca_plantao !== 'compensado')
     .sort((a, b) => a.data.localeCompare(b.data));
+
   if (nota) {
-    doc.setFontSize(8);
-    doc.setTextColor(120, 130, 150);
-    doc.text(String(nota), MARGIN_X, y - 4);
-    doc.setTextColor(15, 23, 42);
+    y = drawTextLines(doc, nota, y);
   }
+  doc.setTextColor(15, 23, 42);
+  y += 6;
 
   y = drawTable(
     doc,
@@ -251,34 +245,34 @@ export function buildReceiptPDF(params: {
   const {config, local, registros, de, ate, pago, total} = params;
   const doc = new jsPDF({unit: 'mm', format: 'a4'});
 
-  drawHeader(
-    doc,
-    'Recibo de pagamento',
-    config?.nome ? `Colaborador: ${config.nome}` : 'Recibo de horas',
-  );
-
-  let y = 36;
-  doc.setFontSize(10);
+  const pageWidth = doc.internal.pageSize.getWidth();
+  let y = 18;
   doc.setFont('helvetica', 'bold');
+  doc.setFontSize(10.5);
+  doc.setTextColor(15, 23, 42);
   doc.text(local?.nome || 'Local', MARGIN_X, y);
+  doc.setFont('helvetica', 'bold');
+  doc.setFontSize(9.5);
+  doc.setTextColor(70, 85, 110);
+  doc.text('Recibo de pagamento', pageWidth - MARGIN_X, y, {align: 'right'});
+  y += 5.5;
+
   doc.setFont('helvetica', 'normal');
-  doc.setFontSize(9);
-  doc.setTextColor(90, 100, 120);
-  doc.text(`Período: ${formatDateBR(de)} a ${formatDateBR(ate)}`, MARGIN_X, y + 5);
+  doc.setFontSize(8.5);
+  y = drawTextLines(doc, `Período: ${formatDateBR(de)} a ${formatDateBR(ate)}`, y);
+
+  const nomeUsuario = String(config?.nome || '').trim();
+  y = drawTextLines(doc, `Colaborador: ${nomeUsuario || '—'}`, y);
 
   const extraMeta: string[] = [];
   if (config?.documento?.trim()) extraMeta.push(`CPF/CNPJ: ${config.documento.trim()}`);
   if (config?.registroProfissional?.trim()) extraMeta.push(`Reg.: ${config.registroProfissional.trim()}`);
   if (config?.chavePix?.trim()) extraMeta.push(`Pix: ${config.chavePix.trim()}`);
   if (extraMeta.length) {
-    doc.text(extraMeta.join(' · '), MARGIN_X, y + 10, {
-      maxWidth: doc.internal.pageSize.getWidth() - MARGIN_X * 2,
-    });
-    y += 17;
-  } else {
-    y += 12;
+    y = drawTextLines(doc, extraMeta.join(' · '), y);
   }
   doc.setTextColor(15, 23, 42);
+  y += 6;
 
   const sorted = [...registros]
     .filter(() => !isTrocaLocal(local))
@@ -399,6 +393,7 @@ export function buildHoursOnlyPDF(params: {
   const totalHoras = rows.reduce((acc, r) => acc + r._horas, 0);
 
   let y = 18;
+  doc.setFont('helvetica', 'normal');
   doc.setFontSize(8.5);
   doc.setTextColor(70, 85, 110);
   doc.text(`Período: ${de ? formatDateBR(de) : '—'} a ${ate ? formatDateBR(ate) : '—'}`, MARGIN_X, y);
@@ -412,19 +407,12 @@ export function buildHoursOnlyPDF(params: {
 
   const locaisLabel =
     names.length > 3 ? `${names.slice(0, 3).join(', ')} e mais ${names.length - 3}` : names.join(', ') || '—';
-  const locaisLines = doc.splitTextToSize(
-    `Locais: ${locaisLabel}`,
-    doc.internal.pageSize.getWidth() - MARGIN_X * 2,
-  );
-  doc.text(locaisLines, MARGIN_X, y);
-  y += Math.max(1, locaisLines.length) * 4.5 + 0.5;
+  y = drawTextLines(doc, `Locais: ${locaisLabel}`, y);
 
-  const nomeUsuario = config?.nome?.trim() || '—';
-  doc.text(`Colaborador: ${nomeUsuario}`, MARGIN_X, y, {
-    maxWidth: doc.internal.pageSize.getWidth() - MARGIN_X * 2,
-  });
+  const nomeUsuario = String(config?.nome || '').trim();
+  y = drawTextLines(doc, `Colaborador: ${nomeUsuario || '—'}`, y);
   doc.setTextColor(15, 23, 42);
-  y += 10;
+  y += 6;
 
   const cols: TableCol[] = [
     {label: 'Data', w: 22},
