@@ -278,7 +278,7 @@ export function applyBackgroundVars(settings: BackgroundSettings | null): void {
   }
   root.style.setProperty('--bg-image', `url("${settings.imagem}")`);
   root.style.setProperty('--bg-image-opacity', String((Number(settings.opacidade) || 0) / 100));
-  root.style.setProperty('--bg-image-blur', `${Number(settings.blur) || 0}px`);
+  root.style.setProperty('--bg-image-blur', '0px');
   const dark = root.classList.contains('dark');
   const dimAlpha = (Number(settings.dim) || 0) / 100;
   root.style.setProperty('--bg-dim', dark ? `rgba(0,0,0,${dimAlpha})` : `rgba(255,255,255,${dimAlpha})`);
