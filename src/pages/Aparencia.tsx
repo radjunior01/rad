@@ -40,7 +40,7 @@ export const Aparencia: React.FC = () => {
       updateBg({
         imagem: dataUrl,
         opacidade: bg?.opacidade ?? WALLPAPER_DEFAULTS.opacidade,
-        blur: bg?.blur ?? WALLPAPER_DEFAULTS.blur,
+        blur: 0,
         dim: bg?.dim ?? WALLPAPER_DEFAULTS.dim,
       });
       toast('Papel de parede atualizado.');
@@ -163,24 +163,14 @@ export const Aparencia: React.FC = () => {
         </div>
 
         {bg && (
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
             <Field label={`Opacidade (${bg.opacidade}%)`}>
               <input
                 type="range"
                 min="10"
                 max="100"
                 value={bg.opacidade}
-                onChange={(e) => updateBg({...bg, opacidade: Number(e.target.value)})}
-                className="w-full accent-[var(--accent)]"
-              />
-            </Field>
-            <Field label={`Desfoque (${bg.blur}px)`}>
-              <input
-                type="range"
-                min="0"
-                max="20"
-                value={bg.blur}
-                onChange={(e) => updateBg({...bg, blur: Number(e.target.value)})}
+                onChange={(e) => updateBg({...bg, blur: 0, opacidade: Number(e.target.value)})}
                 className="w-full accent-[var(--accent)]"
               />
             </Field>
@@ -190,7 +180,7 @@ export const Aparencia: React.FC = () => {
                 min="0"
                 max="80"
                 value={bg.dim}
-                onChange={(e) => updateBg({...bg, dim: Number(e.target.value)})}
+                onChange={(e) => updateBg({...bg, blur: 0, dim: Number(e.target.value)})}
                 className="w-full accent-[var(--accent)]"
               />
             </Field>
