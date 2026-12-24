@@ -67,8 +67,6 @@ body::before {
   background-repeat: no-repeat;
   background-size: cover;
   opacity: var(--bg-image-opacity, 0);
-  filter: blur(var(--bg-image-blur, 0px));
-  transform: scale(1.05);
   transition: opacity 0.3s ease;
 }
 
