@@ -6,10 +6,10 @@ import {
   Clock,
   DollarSign,
   Download,
+  Eye,
   FileSpreadsheet,
   FileText,
   Receipt,
-  Share2,
 } from 'lucide-react';
 import {
   Bar,
@@ -24,6 +24,7 @@ import {
   XAxis,
   YAxis,
 } from 'recharts';
+import {PDFPreviewData, PDFPreviewModal} from '../components/PDFPreviewModal';
 import {Field, Modal, StatCard} from '../components/UI';
 import {useStore} from '../context/StoreContext';
 import {
@@ -88,6 +89,9 @@ export const Totais: React.FC = () => {
   const [horasDe, setHorasDe] = useState(() => monthStart(mesAtualRef()));
   const [horasAte, setHorasAte] = useState(() => monthEnd(mesAtualRef()));
   const [horasObs, setHorasObs] = useState(true);
+
+  // In-app PDF preview
+  const [pdfPreview, setPdfPreview] = useState<PDFPreviewData | null>(null);
 
   const regularLocais = useMemo(() => locais.filter((l) => !isTrocaLocal(l)), [locais]);
   const regularRegistros = useMemo(
@@ -227,15 +231,15 @@ export const Totais: React.FC = () => {
     setHorasOpen(true);
   };
 
-  const generateMonthlyPDF = async (share: boolean) => {
+  const createMonthlyPDFPayload = (): PDFPreviewData | null => {
     if (!relLocais.length) {
       toast('Selecione pelo menos um local.', 'erro');
-      return;
+      return null;
     }
     const regsFiltrados = regsMes.filter((r) => relLocais.includes(r.localId));
     if (!regsFiltrados.length) {
       toast('Não há registros nos locais selecionados neste mês.', 'erro');
-      return;
+      return null;
     }
     const locaisSelecionados = regularLocais.filter((l) => relLocais.includes(l.id));
     const resumoFiltrado = summarizeRegistros(regsFiltrados, regularLocais, config);
@@ -258,13 +262,27 @@ export const Totais: React.FC = () => {
       locaisSelecionados.length === 1
         ? `-${locaisSelecionados[0].nome.toLowerCase().replace(/\s+/g, '-')}`
         : '';
-    const filename = `relatorio${slug}-${mesRef}.pdf`;
-    if (share) {
-      const res = await shareOrSavePDF(doc, filename, `Relatório · ${formatMesRefNome(mesRef)}`);
+    return {
+      doc,
+      filename: `relatorio${slug}-${mesRef}.pdf`,
+      title: `Relatório · ${formatMesRefNome(mesRef)}`,
+    };
+  };
+
+  const generateMonthlyPDF = async (mode: 'preview' | 'download' | 'share') => {
+    const payload = createMonthlyPDFPayload();
+    if (!payload) return;
+    if (mode === 'preview') {
+      setRelatorioOpen(false);
+      setPdfPreview(payload);
+      return;
+    }
+    if (mode === 'share') {
+      const res = await shareOrSavePDF(payload.doc, payload.filename, payload.title);
       if (res === 'shared') toast('Relatório compartilhado.');
       else if (res === 'downloaded') toast('Relatório PDF baixado.');
     } else {
-      doc.save(filename);
+      payload.doc.save(payload.filename);
       toast('Relatório PDF baixado.');
     }
     setRelatorioOpen(false);
@@ -272,14 +290,14 @@ export const Totais: React.FC = () => {
 
   const handleGenerateMonthlyPDF = (e: React.FormEvent) => {
     e.preventDefault();
-    void generateMonthlyPDF(false);
+    void generateMonthlyPDF('preview');
   };
 
-  const generateReceipt = async (share: boolean) => {
+  const createReceiptPayload = (): PDFPreviewData | null => {
     const loc = regularLocais.find((l) => l.id === recLocalId);
     if (!loc) {
       toast('Selecione um local.', 'erro');
-      return;
+      return null;
     }
     const list = filterByPeriod(
       regularRegistros.filter((r) => r.localId === loc.id),
@@ -302,13 +320,27 @@ export const Totais: React.FC = () => {
       pago,
       total: sum.valor,
     });
-    const filename = `recibo-${loc.nome.toLowerCase().replace(/\s+/g, '-')}-${recDe}.pdf`;
-    if (share) {
-      const res = await shareOrSavePDF(doc, filename, `Recibo · ${loc.nome}`);
+    return {
+      doc,
+      filename: `recibo-${loc.nome.toLowerCase().replace(/\s+/g, '-')}-${recDe}.pdf`,
+      title: `Recibo · ${loc.nome}`,
+    };
+  };
+
+  const generateReceipt = async (mode: 'preview' | 'download' | 'share') => {
+    const payload = createReceiptPayload();
+    if (!payload) return;
+    if (mode === 'preview') {
+      setReciboOpen(false);
+      setPdfPreview(payload);
+      return;
+    }
+    if (mode === 'share') {
+      const res = await shareOrSavePDF(payload.doc, payload.filename, payload.title);
       if (res === 'shared') toast('Recibo compartilhado.');
       else if (res === 'downloaded') toast('Recibo gerado em PDF.');
     } else {
-      doc.save(filename);
+      payload.doc.save(payload.filename);
       toast('Recibo gerado em PDF.');
     }
     setReciboOpen(false);
@@ -316,13 +348,13 @@ export const Totais: React.FC = () => {
 
   const handleGenerateReceipt = (e: React.FormEvent) => {
     e.preventDefault();
-    void generateReceipt(false);
+    void generateReceipt('preview');
   };
 
-  const generateHoursPDF = async (share: boolean) => {
+  const createHoursPDFPayload = (): PDFPreviewData | null => {
     if (!horasLocais.length) {
       toast('Selecione pelo menos um local.', 'erro');
-      return;
+      return null;
     }
     const doc = buildHoursOnlyPDF({
       config,
@@ -333,13 +365,27 @@ export const Totais: React.FC = () => {
       ate: horasAte,
       incluirObs: horasObs,
     });
-    const filename = `espelho-horas-${horasDe}-a-${horasAte}.pdf`;
-    if (share) {
-      const res = await shareOrSavePDF(doc, filename, 'Espelho de horas');
+    return {
+      doc,
+      filename: `espelho-horas-${horasDe}-a-${horasAte}.pdf`,
+      title: 'Espelho de horas',
+    };
+  };
+
+  const generateHoursPDF = async (mode: 'preview' | 'download' | 'share') => {
+    const payload = createHoursPDFPayload();
+    if (!payload) return;
+    if (mode === 'preview') {
+      setHorasOpen(false);
+      setPdfPreview(payload);
+      return;
+    }
+    if (mode === 'share') {
+      const res = await shareOrSavePDF(payload.doc, payload.filename, payload.title);
       if (res === 'shared') toast('Espelho compartilhado.');
       else if (res === 'downloaded') toast('Relatório de horas gerado.');
     } else {
-      doc.save(filename);
+      payload.doc.save(payload.filename);
       toast('Relatório de horas gerado.');
     }
     setHorasOpen(false);
@@ -347,7 +393,7 @@ export const Totais: React.FC = () => {
 
   const handleGenerateHoursPDF = (e: React.FormEvent) => {
     e.preventDefault();
-    void generateHoursPDF(false);
+    void generateHoursPDF('preview');
   };
 
   const handleExportCSV = () => {
@@ -825,14 +871,14 @@ export const Totais: React.FC = () => {
             <button
               type="button"
               className="btn btn-soft"
-              onClick={() => void generateReceipt(true)}
+              onClick={() => void generateReceipt('download')}
             >
-              <Share2 className="h-4 w-4" />
-              Compartilhar
+              <FileText className="h-4 w-4" />
+              Baixar
             </button>
             <button type="submit" form="recibo-form" className="btn btn-primary">
-              <FileText className="h-4 w-4" />
-              Baixar recibo
+              <Eye className="h-4 w-4" />
+              Visualizar PDF
             </button>
           </>
         }
@@ -889,10 +935,10 @@ export const Totais: React.FC = () => {
               type="button"
               className="btn btn-soft"
               disabled={!relLocais.length}
-              onClick={() => void generateMonthlyPDF(true)}
+              onClick={() => void generateMonthlyPDF('download')}
             >
-              <Share2 className="h-4 w-4" />
-              Compartilhar
+              <Download className="h-4 w-4" />
+              Baixar
             </button>
             <button
               type="submit"
@@ -900,8 +946,8 @@ export const Totais: React.FC = () => {
               className="btn btn-primary"
               disabled={!relLocais.length}
             >
-              <Download className="h-4 w-4" />
-              Baixar PDF
+              <Eye className="h-4 w-4" />
+              Visualizar PDF
             </button>
           </>
         }
@@ -983,10 +1029,10 @@ export const Totais: React.FC = () => {
               type="button"
               className="btn btn-soft"
               disabled={!horasLocais.length}
-              onClick={() => void generateHoursPDF(true)}
+              onClick={() => void generateHoursPDF('download')}
             >
-              <Share2 className="h-4 w-4" />
-              Compartilhar
+              <FileText className="h-4 w-4" />
+              Baixar
             </button>
             <button
               type="submit"
@@ -994,8 +1040,8 @@ export const Totais: React.FC = () => {
               className="btn btn-primary"
               disabled={!horasLocais.length}
             >
-              <FileText className="h-4 w-4" />
-              Baixar espelho
+              <Eye className="h-4 w-4" />
+              Visualizar PDF
             </button>
           </>
         }
@@ -1094,6 +1140,12 @@ export const Totais: React.FC = () => {
           </label>
         </form>
       </Modal>
+
+      <PDFPreviewModal
+        preview={pdfPreview}
+        onClose={() => setPdfPreview(null)}
+        onNotify={(msg) => toast(msg)}
+      />
     </div>
   );
 };

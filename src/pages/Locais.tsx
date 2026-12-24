@@ -9,6 +9,7 @@ import {
   Plus,
   Trash2,
 } from 'lucide-react';
+import {PDFPreviewData, PDFPreviewModal} from '../components/PDFPreviewModal';
 import {ConfirmDialog, EmptyState, Field, Modal} from '../components/UI';
 import {useStore} from '../context/StoreContext';
 import {LocalTrabalho} from '../types';
@@ -69,6 +70,7 @@ export const Locais: React.FC = () => {
   const [payRegFilter, setPayRegFilter] = useState<'pendentes' | 'pagos' | 'todos'>('pendentes');
 
   const [deleteTarget, setDeleteTarget] = useState<LocalTrabalho | null>(null);
+  const [pdfPreview, setPdfPreview] = useState<PDFPreviewData | null>(null);
 
   const visibleLocais = useMemo(() => locais.filter((l) => !isTrocaLocal(l)), [locais]);
   const workedRegistros = useMemo(() => registros.filter((r) => !r.agendado), [registros]);
@@ -191,8 +193,11 @@ export const Locais: React.FC = () => {
       ate: monthEnd(mes),
       incluirObs: true,
     });
-    doc.save(`espelho-${l.nome.toLowerCase().replace(/\s+/g, '-')}-${mes}.pdf`);
-    toast('Espelho de horas baixado.');
+    setPdfPreview({
+      doc,
+      filename: `espelho-${l.nome.toLowerCase().replace(/\s+/g, '-')}-${mes}.pdf`,
+      title: `Espelho de horas · ${l.nome}`,
+    });
   };
 
   const payLocalResumo = payLocal
@@ -814,6 +819,12 @@ export const Locais: React.FC = () => {
             toast(err instanceof Error ? err.message : 'Não foi possível excluir.', 'erro');
           }
         }}
+      />
+
+      <PDFPreviewModal
+        preview={pdfPreview}
+        onClose={() => setPdfPreview(null)}
+        onNotify={(msg) => toast(msg)}
       />
     </div>
   );
